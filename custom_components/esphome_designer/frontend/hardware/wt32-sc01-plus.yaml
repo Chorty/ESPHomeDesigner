@@ -1,0 +1,146 @@
+# ============================================================================
+# TARGET DEVICE: WT32-SC01 Plus
+# Name: WT32-SC01 Plus
+# Resolution: 480x320
+# Shape: rect
+# Orientation: landscape
+# Inverted: false
+# Dark Mode: enabled
+# Refresh Interval: 1
+# ============================================================================
+#
+# Hardware verified from the supplied WT32-SC01 Plus climate-display YAML:
+# - ESP32-S3-WROVER-B, 8 MB flash detected at boot, 8 MB quad PSRAM
+# - 3.5 inch ST7796, 8-bit parallel bus (ESPHome mipi_spi octal bus)
+# - FT6336U-compatible FT63x6 capacitive touch controller
+# - PWM-controlled display backlight
+# - I2S audio amplifier (BCLK GPIO36, LRCK GPIO35, DOUT GPIO37)
+# - RS485 transceiver (TX GPIO42, RX GPIO1, direction GPIO2)
+# - microSD-card socket on SPI (CLK GPIO39, MOSI GPIO40, MISO GPIO38, CS GPIO41)
+#
+# The 8 MB flash setting matches the device boot log. It is also safe on
+# higher-capacity variants, which will simply leave unused flash unpartitioned.
+# ESPHome does not currently ship a built-in SD-card filesystem component.
+# The `sd_card_spi` bus below provides the verified socket wiring for an SD
+# external component or another SPI device, without adding a third-party
+# dependency to every generated display configuration.
+# ============================================================================
+
+esphome:
+  name: wt32-sc01-plus
+  friendly_name: WT32-SC01 Plus
+  # The WT32-SC01-PLUS mipi_spi preset was added in ESPHome 2025.5.0.
+  min_version: 2025.5.0
+  platformio_options:
+    board_build.flash_mode: dio
+    board_build.flash_size: 8MB
+
+esp32:
+  board: esp32-s3-devkitc-1
+  variant: esp32s3
+  flash_size: 8MB
+  framework:
+    type: esp-idf
+    sdkconfig_options:
+      CONFIG_ESP32S3_DEFAULT_CPU_FREQ_240: "y"
+      CONFIG_ESP32S3_DATA_CACHE_64KB: "y"
+      CONFIG_ESP32S3_DATA_CACHE_LINE_64B: "y"
+      CONFIG_SPIRAM_FETCH_INSTRUCTIONS: y
+      CONFIG_SPIRAM_RODATA: y
+
+psram:
+  mode: quad
+  speed: 80MHz
+
+i2c:
+  id: touch_i2c
+  sda: GPIO6
+  scl: GPIO5
+
+# The display's 8-bit parallel interface is exposed to ESPHome as an octal SPI
+# bus by the supported mipi_spi driver.
+spi:
+  - id: wt32_sc01_plus_display_spi
+    type: octal
+    clk_pin: GPIO47
+    data_pins:
+      - GPIO9
+      - number: GPIO46
+        ignore_strapping_warning: true
+      - number: GPIO3
+        ignore_strapping_warning: true
+      - GPIO8
+      - GPIO18
+      - GPIO17
+      - GPIO16
+      - GPIO15
+  # Onboard microSD socket. The slot is an SPI device; a filesystem component
+  # is intentionally not selected here so this recipe remains self-contained.
+  - id: sd_card_spi
+    clk_pin: GPIO39
+    mosi_pin: GPIO40
+    miso_pin: GPIO38
+
+# Onboard I2S amplifier. Connect a speaker to the board's speaker connector to
+# use this output; a media player or audio source can reference this speaker ID.
+i2s_audio:
+  id: onboard_i2s
+  i2s_lrclk_pin: GPIO35
+  i2s_bclk_pin: GPIO36
+
+speaker:
+  - platform: i2s_audio
+    id: onboard_speaker
+    i2s_audio_id: onboard_i2s
+    i2s_dout_pin: GPIO37
+    dac_type: external
+    channel: mono
+
+# Onboard half-duplex RS485 transceiver. Set baud_rate to match the RS485
+# device, then add the appropriate modbus_controller or other UART consumer.
+uart:
+  id: onboard_rs485_uart
+  tx_pin: GPIO42
+  rx_pin: GPIO1
+  flow_control_pin: GPIO2
+  baud_rate: 9600
+
+modbus:
+  id: onboard_rs485_bus
+  uart_id: onboard_rs485_uart
+
+output:
+  - platform: ledc
+    id: backlight_pwm
+    pin:
+      number: GPIO45
+      ignore_strapping_warning: true
+
+light:
+  - platform: monochromatic
+    id: display_backlight
+    name: Display Backlight
+    output: backlight_pwm
+    restore_mode: RESTORE_AND_ON
+
+display:
+  - platform: mipi_spi
+    id: wt32_sc01_plus_display
+    model: WT32-SC01-PLUS
+    spi_id: wt32_sc01_plus_display_spi
+    data_rate: 10MHz
+    rotation: 90
+    auto_clear_enabled: false
+    update_interval: never
+    lambda: |-
+      # __LAMBDA_PLACEHOLDER__
+
+touchscreen:
+  - platform: ft63x6
+    id: wt32_sc01_plus_touch
+    i2c_id: touch_i2c
+    display: wt32_sc01_plus_display
+    interrupt_pin: GPIO7
+    transform:
+      swap_xy: true
+      mirror_y: true

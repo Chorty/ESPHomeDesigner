@@ -126,6 +126,35 @@ describe('yaml_export_lvgl generation details', () => {
         expect(output).not.toContain('my_touchscreen');
     });
 
+    it('uses IDs parsed from a hardware recipe', () => {
+        const lines = generateLVGLSnippet(
+            [{ id: 'page_0', widgets: [] }],
+            'wt32_sc01_plus',
+            {
+                features: { lcd: true },
+                displayId: 'wt32_sc01_plus_display',
+                touch: { platform: 'ft63x6', id: 'wt32_sc01_plus_touch' }
+            },
+            {}
+        );
+
+        const output = lines.join('\n');
+        expect(output).toContain('  displays:\n    - wt32_sc01_plus_display');
+        expect(output).toContain('  touchscreens:\n    - touchscreen_id: wt32_sc01_plus_touch');
+        expect(output).not.toContain('my_display');
+    });
+
+    it('carries a hardware display rotation offset into the LVGL config', () => {
+        const output = generateLVGLSnippet(
+            [],
+            'wt32_sc01_plus',
+            { features: { lcd: true }, resolution: { width: 480, height: 320 }, rotation_offset: 90 },
+            { orientation: 'landscape' }
+        ).join('\n');
+
+        expect(output).toContain('\n  rotation: 90\n');
+    });
+
     it('omits empty touchscreen configs and emits ESPHome image widgets', () => {
         registry.register(lvglImgPlugin);
 
