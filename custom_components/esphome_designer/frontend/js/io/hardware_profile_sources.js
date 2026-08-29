@@ -63,8 +63,12 @@ export const hardwareProfileRuntime = {
  *   shape: string;
  *   chip: string;
  *   board?: string;
+ *   displayId?: string;
  *   displayPlatform?: string;
  *   displayModel?: string;
+ *   rotation_offset?: number;
+ *   touchscreenId?: string;
+ *   touch?: { id?: string; platform?: string };
  *   colorPalette?: string;
  *   colorOrder?: string;
  *   updateInterval?: string;
@@ -167,6 +171,19 @@ export function parseHardwareRecipeClientSide(yaml, filename) {
     const modelMatch = displayBlock.match(/^\s*model:\s*"?([^"\n]+)"?/m);
     const displayModel = modelMatch ? modelMatch[1].trim() : undefined;
 
+    const displayIdMatch = displayBlock.match(/^\s*id:\s*([A-Za-z_][A-Za-z0-9_]*)\s*$/m);
+    const displayId = displayIdMatch ? displayIdMatch[1] : undefined;
+
+    const rotationMatch = displayBlock.match(/^\s*rotation:\s*(\d+)/m);
+    const rotation_offset = rotationMatch ? parseInt(rotationMatch[1], 10) : undefined;
+
+    const touchscreenBlock = extractTopLevelYamlBlock(yaml, 'touchscreen');
+    const touchscreenPlatformMatch = touchscreenBlock.match(/^\s*-\s*platform:\s*([a-z0-9_]+)/m)
+        || touchscreenBlock.match(/^\s*platform:\s*([a-z0-9_]+)/m);
+    const touchscreenPlatform = touchscreenPlatformMatch ? touchscreenPlatformMatch[1].trim() : undefined;
+    const touchscreenIdMatch = touchscreenBlock.match(/^\s*id:\s*([A-Za-z_][A-Za-z0-9_]*)\s*$/m);
+    const touchscreenId = touchscreenIdMatch ? touchscreenIdMatch[1] : undefined;
+
     let chip = 'esp32-s3';
     let board = undefined;
 
@@ -225,8 +242,12 @@ export function parseHardwareRecipeClientSide(yaml, filename) {
         shape,
         chip,
         board,
+        displayId,
         displayPlatform,
         displayModel,
+        rotation_offset,
+        touchscreenId,
+        touch: touchscreenPlatform ? { id: touchscreenId, platform: touchscreenPlatform } : undefined,
         colorPalette,
         colorOrder,
         updateInterval,

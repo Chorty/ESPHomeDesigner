@@ -127,6 +127,22 @@ function setDisplayRotation(yaml, rotation) {
 }
 
 /**
+ * Removes display-level rotation for LVGL configurations, where ESPHome
+ * requires orientation to be set under the lvgl component instead.
+ * @param {string} yaml
+ * @returns {string}
+ */
+function removeDisplayRotation(yaml) {
+    const eol = yaml.includes("\r\n") ? "\r\n" : "\n";
+    const lines = yaml.split(/\r?\n/);
+    const item = locateDisplayItem(lines);
+    if (!item || item.rotationLine === -1) return yaml;
+
+    lines.splice(item.rotationLine, 1);
+    return lines.join(eol);
+}
+
+/**
  * @param {string} yaml
  * @param {Record<string, any>} profile
  * @param {string} orientation
@@ -182,7 +198,8 @@ export function applyPackageOverrides(yaml, profile, orientation, isLvgl = false
         // In LVGL mode orientation is applied through the lvgl: rotation option
         // instead, which also corrects touchscreen coordinates automatically.
         if (isLvgl) {
-            Logger.log("[Adapter] LVGL rendering active: skipping display-level 'rotation:' injection");
+            yaml = removeDisplayRotation(yaml);
+            Logger.log("[Adapter] LVGL rendering active: removed display-level 'rotation:'");
         } else {
             // Apply rotation to YAML, including package templates that omit it by default.
             yaml = setDisplayRotation(yaml, rotation);

@@ -9,8 +9,42 @@ import reterminalD1001Yaml from '../../hardware/seeedstudio-reterminal-d1001.yam
 import m5stackTab5Yaml from '../../hardware/m5stack-tab5.yaml?raw';
 import sunton2432s028Yaml from '../../hardware/sunton-esp32-2432s028.yaml?raw';
 import sunton2432s028RYaml from '../../hardware/sunton-esp32-2432s028R.yaml?raw';
+import wt32Sc01PlusYaml from '../../hardware/wt32-sc01-plus.yaml?raw';
 
 describe('hardware_profile_sources', () => {
+    it('parses the WT32-SC01 Plus mipi_spi/touch recipe from its verified wiring', () => {
+        expect(wt32Sc01PlusYaml).toContain('# __LAMBDA_PLACEHOLDER__');
+        expect(wt32Sc01PlusYaml).toContain('platform: ft63x6');
+        expect(wt32Sc01PlusYaml).toContain('platform: mipi_spi');
+        expect(wt32Sc01PlusYaml).toContain('model: WT32-SC01-PLUS');
+        expect(wt32Sc01PlusYaml).toContain('type: octal');
+        expect(wt32Sc01PlusYaml).not.toContain('i80:');
+        expect(wt32Sc01PlusYaml).toContain('id: onboard_speaker');
+        expect(wt32Sc01PlusYaml).toContain('i2s_dout_pin: GPIO37');
+        expect(wt32Sc01PlusYaml).toContain('id: onboard_rs485_uart');
+        expect(wt32Sc01PlusYaml).toContain('flow_control_pin: GPIO2');
+        expect(wt32Sc01PlusYaml).toContain('id: sd_card_spi');
+        expect(wt32Sc01PlusYaml).toContain('clk_pin: GPIO39');
+        expect(wt32Sc01PlusYaml).toContain('flash_size: 8MB');
+        expect(wt32Sc01PlusYaml).not.toContain('external_components:');
+
+        const profile = parseHardwareRecipeClientSide(wt32Sc01PlusYaml, 'wt32-sc01-plus.yaml');
+
+        expect(profile.name).toBe('WT32-SC01 Plus');
+        expect(profile.resolution).toEqual({ width: 480, height: 320 });
+        expect(profile.shape).toBe('rect');
+        expect(profile.chip).toBe('esp32-s3');
+        expect(profile.board).toBe('esp32-s3-devkitc-1');
+        expect(profile.displayId).toBe('wt32_sc01_plus_display');
+        expect(profile.displayPlatform).toBe('mipi_spi');
+        expect(profile.displayModel).toBe('WT32-SC01-PLUS');
+        expect(profile.rotation_offset).toBe(90);
+        expect(profile.touchscreenId).toBe('wt32_sc01_plus_touch');
+        expect(profile.touch).toEqual({ id: 'wt32_sc01_plus_touch', platform: 'ft63x6' });
+        expect(profile.features.psram).toBe(true);
+        expect(profile.features.touch).toBe(true);
+    });
+
     it('parses the ViewDisplay round TFT knob recipe metadata and features', () => {
         const yaml = `
 # Name: ViewDisplay ESP32 Round TFT Knob 2.1" UEDX48480021-MD80ET

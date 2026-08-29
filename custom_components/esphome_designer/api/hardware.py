@@ -194,12 +194,23 @@ class ReTerminalHardwareListView(DesignerBaseView):
                 else:
                     features["lvgl"] = True
 
+                display_id = None
+                display_platform = None
+                display_model = None
+                rotation_offset = None
+                touchscreen_id = None
+                touchscreen_platform = None
+
                 try:
                     data = yaml.safe_load(content)
                     if data and "display" in data:
                         display = data["display"]
                         if isinstance(display, list) and len(display) > 0:
                             disp = display[0]
+                            display_id = disp.get("id")
+                            display_platform = disp.get("platform")
+                            display_model = disp.get("model")
+                            rotation_offset = disp.get("rotation")
                             if "dimensions" in disp:
                                 width = disp["dimensions"].get("width", width)
                                 height = disp["dimensions"].get("height", height)
@@ -219,6 +230,13 @@ class ReTerminalHardwareListView(DesignerBaseView):
                                 features["epaper"] = True
                                 features["lcd"] = False
                                 features["inverted_colors"] = True
+
+                    touchscreen = data.get("touchscreen") if isinstance(data, dict) else None
+                    if isinstance(touchscreen, list) and len(touchscreen) > 0:
+                        touchscreen = touchscreen[0]
+                    if isinstance(touchscreen, dict):
+                        touchscreen_id = touchscreen.get("id")
+                        touchscreen_platform = touchscreen.get("platform")
                 except Exception:  # noqa: BLE001
                     pass
 
@@ -239,7 +257,7 @@ class ReTerminalHardwareListView(DesignerBaseView):
                 else:
                     hw_package = f"hardware/{yaml_file.name}"
 
-                templates.append({
+                template = {
                     "id": clean_id,
                     "name": name,
                     "isPackageBased": True,
@@ -250,7 +268,23 @@ class ReTerminalHardwareListView(DesignerBaseView):
                     "chip": chip,
                     "board": board,
                     "features": features
-                })
+                }
+                if display_id:
+                    template["displayId"] = display_id
+                if display_platform:
+                    template["displayPlatform"] = display_platform
+                if display_model:
+                    template["displayModel"] = display_model
+                if isinstance(rotation_offset, int):
+                    template["rotation_offset"] = rotation_offset
+                if touchscreen_id:
+                    template["touchscreenId"] = touchscreen_id
+                if touchscreen_platform:
+                    template["touch"] = {"platform": touchscreen_platform}
+                    if touchscreen_id:
+                        template["touch"]["id"] = touchscreen_id
+
+                templates.append(template)
                 _LOGGER.debug("Loaded profile '%s' from %s", clean_id, yaml_file)
 
             except Exception as e:  # noqa: BLE001
