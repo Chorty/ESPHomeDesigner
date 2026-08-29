@@ -5,6 +5,7 @@ const PANEL_IFRAME_ID = 'esphome-designer-panel-frame';
 const HA_AUTH_MESSAGE_TYPE = 'esphome-designer-ha-auth';
 const HA_HASS_GLOBAL_KEY = '__ESPHOME_DESIGNER_HASS__';
 const EDITOR_URL = '/esphome-designer/editor/index.html';
+const PANEL_LAYOUT_PROPERTIES = ['display', 'height', 'min-height'];
 
 /**
  * @param {HTMLIFrameElement | null | undefined} iframe
@@ -97,6 +98,7 @@ export class ESPHomeDesignerPanel extends HTMLElement {
             this._rehydrateIframeIfNeeded();
         };
         this._lifecycleHandlersAttached = false;
+        this._panelLayoutStyleSnapshots = [];
     }
 
     set hass(value) {
@@ -124,6 +126,7 @@ export class ESPHomeDesignerPanel extends HTMLElement {
 
     disconnectedCallback() {
         this._detachLifecycleHandlers();
+        this._restorePanelLayoutStyles();
     }
 
     _syncAuth() {
@@ -135,13 +138,55 @@ export class ESPHomeDesignerPanel extends HTMLElement {
     }
 
     _applyHostStyles() {
-        this.style.display = 'block';
-        // HA 2026.8 no longer supplies custom panels with a definite height.
-        // A definite height is also required for the iframe's percentage height.
-        this.style.height = '100vh';
-        this.style.height = '100dvh';
-        this.style.minHeight = '0';
+        this._applyPanelLayoutStyles();
         this.style.overflow = 'hidden';
+    }
+
+    _applyPanelLayoutStyles() {
+        if (this._panelLayoutStyleSnapshots.length) {
+            return;
+        }
+
+        // HA 2026.8 can render partial-panel-resolver as an inline, auto-height
+        // element. Its child iframe then falls back to the browser's 150px
+        // intrinsic height. Size only this panel's wrapper chain, and restore it
+        // when the Designer panel is removed so other HA panels are unaffected.
+        const containers = [
+            this,
+            this.closest('ha-panel-custom'),
+            this.closest('partial-panel-resolver'),
+        ].filter((element) => element instanceof HTMLElement);
+
+        for (const element of containers) {
+            const properties = Object.fromEntries(
+                PANEL_LAYOUT_PROPERTIES.map((property) => [
+                    property,
+                    {
+                        value: element.style.getPropertyValue(property),
+                        priority: element.style.getPropertyPriority(property),
+                    },
+                ])
+            );
+            this._panelLayoutStyleSnapshots.push({ element, properties });
+
+            element.style.setProperty('display', 'block', 'important');
+            element.style.setProperty('height', '100vh', 'important');
+            element.style.setProperty('height', '100dvh', 'important');
+            element.style.setProperty('min-height', '0', 'important');
+        }
+    }
+
+    _restorePanelLayoutStyles() {
+        for (const { element, properties } of this._panelLayoutStyleSnapshots) {
+            for (const [property, { value, priority }] of Object.entries(properties)) {
+                if (value) {
+                    element.style.setProperty(property, value, priority);
+                } else {
+                    element.style.removeProperty(property);
+                }
+            }
+        }
+        this._panelLayoutStyleSnapshots = [];
     }
 
     _createIframe() {
@@ -150,7 +195,8 @@ export class ESPHomeDesignerPanel extends HTMLElement {
         iframe.src = EDITOR_URL;
         iframe.title = 'ESPHome Designer';
         iframe.style.width = '100%';
-        iframe.style.height = '100%';
+        iframe.style.setProperty('height', '100vh', 'important');
+        iframe.style.setProperty('height', '100dvh', 'important');
         iframe.style.border = '0';
         iframe.style.display = 'block';
         iframe.referrerPolicy = 'same-origin';

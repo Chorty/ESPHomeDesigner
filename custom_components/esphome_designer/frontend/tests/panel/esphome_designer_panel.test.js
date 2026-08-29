@@ -30,8 +30,10 @@ describe('esphome-designer-panel', () => {
         expect(iframe).not.toBeNull();
         expect(iframe?.src).toContain('/esphome-designer/editor/index.html');
         expect(el.style.height).toBe('100dvh');
+        expect(el.style.getPropertyPriority('height')).toBe('important');
         expect(el.style.minHeight).toBe('0');
-        expect(iframe?.style.height).toBe('100%');
+        expect(iframe?.style.height).toBe('100dvh');
+        expect(iframe?.style.getPropertyPriority('height')).toBe('important');
 
         const payload = JSON.parse(iframe?.name || '{}');
         expect(payload).toEqual({
@@ -39,6 +41,41 @@ describe('esphome-designer-panel', () => {
             accessToken: 'ha-runtime-token',
         });
         expect(window.__ESPHOME_DESIGNER_HASS__).toEqual(el._hass);
+    });
+
+    it('sizes only its HA wrapper chain and restores it when removed', async () => {
+        await import('../../panel/esphome-designer-panel.js');
+
+        const resolver = document.createElement('partial-panel-resolver');
+        const customPanel = document.createElement('ha-panel-custom');
+        const el = document.createElement('esphome-designer-panel');
+        resolver.style.display = 'inline';
+        resolver.style.height = 'auto';
+        customPanel.style.height = '150px';
+        customPanel.appendChild(el);
+        resolver.appendChild(customPanel);
+        document.body.appendChild(resolver);
+
+        for (const container of [resolver, customPanel, el]) {
+            expect(container.style.display).toBe('block');
+            expect(container.style.getPropertyPriority('display')).toBe('important');
+            expect(container.style.height).toBe('100dvh');
+            expect(container.style.getPropertyPriority('height')).toBe('important');
+            expect(container.style.minHeight).toBe('0');
+        }
+
+        const iframe = /** @type {HTMLIFrameElement | null} */ (el.querySelector('iframe'));
+        expect(iframe?.style.height).toBe('100dvh');
+        expect(iframe?.style.getPropertyPriority('height')).toBe('important');
+
+        customPanel.removeChild(el);
+
+        expect(resolver.style.display).toBe('inline');
+        expect(resolver.style.height).toBe('auto');
+        expect(resolver.style.minHeight).toBe('');
+        expect(customPanel.style.display).toBe('');
+        expect(customPanel.style.height).toBe('150px');
+        expect(customPanel.style.minHeight).toBe('');
     });
 
     it('suppresses the benign HA transition abort rejection', async () => {
